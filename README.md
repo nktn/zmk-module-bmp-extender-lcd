@@ -484,7 +484,7 @@ Kconfig は `snippets/bmp-extender-lcd/bmp-extender-lcd.conf` を写して使っ
 | `CONFIG_LV_Z_BITS_PER_PIXEL` / `CONFIG_LV_COLOR_DEPTH_1` | 1 / y | 白黒 1bit |
 
 devicetree では `spi1` と `ls0xx` ノード、`EXT_POWER` ノード
-(`zmk,ext-power-generic`、`init-delay-ms = <5>`)、`zephyr,display` を設定
+(`zmk,ext-power-generic`、`init-delay-ms = <50>`)、`zephyr,display` を設定
 します。SPI は 1 MHz、SCLK・MOSI・CS は高駆動です。
 
 `bmp-extender-lcd-vertical` (縦表示のための差分):
@@ -528,8 +528,9 @@ devicetree では `spi1` と `ls0xx` ノード、`EXT_POWER` ノード
 **電源**: 液晶の電源は P0.24 の GPIO から取り、`zmk,ext-power-generic` で
 制御します。スリープ (System OFF) に入ると VCOM 反転が止まるので、通電した
 ままだと液晶に直流がかかり続けます。ZMK がスリープ前に外部電源を落とす
-仕組みに乗せて、これを防いでいます。起動時は電源を入れてから 5ms 待って
-初期化します。
+仕組みに乗せて、これを防いでいます。起動時は電源を入れてから 50ms 待って
+初期化します (5ms では初期化の書き込みが失われることが実機で
+あったため、2026-11-30 に 50ms へ変更)。
 
 ## 制約
 
