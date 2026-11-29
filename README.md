@@ -27,13 +27,19 @@ BMP Boost (nRF52840) の ZMK キーボードに、Sharp のメモリ液晶 LS011
 | マイコン | BMP Boost (nRF52840) |
 | 液晶 | Sharp LS011B7DH03 (160x68、反射型 MIP) |
 | 液晶を載せる基板 | Sharp LCD BMP Boost Ext (`sharp_lcd_bmp_boost_ext`) |
-| ZMK | main 系 (Zephyr 4.1 / LVGL 9)。v0.3 系では試していない |
+| ZMK | main 系 (Zephyr 4.1 / LVGL 9)。v0.3 系 (Zephyr 3.5) では試していない |
 | Python 3 と [Pillow](https://python-pillow.github.io/) | アニメーションの画像を変換するときだけ使う (`pip install pillow`) |
 
 Sharp LCD BMP Boost Ext は、BMP Boost の追加 IO ポートにコンスルーで載せる
 基板です。液晶の FPC を裏面のコネクタに挿すだけで繋がります。
 
-電源は単 4 電池 (VDD 約 2.4V) で動かした場合だけを実機で確認しています。
+実機で確認しているのは、次の組み合わせだけです。
+
+- ZMK は [cormoran/zmk](https://github.com/cormoran/zmk) の
+  `main+custom-studio-protocol` ブランチ。本家 ZMK の `main` と同じ
+  Zephyr 4.1 と LVGL 9 を使うフォークです。本家の `main` そのものでは
+  試していません。
+- 電源は単 4 電池 (VDD 約 2.4V)。
 
 ## 配線
 
