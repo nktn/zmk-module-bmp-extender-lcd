@@ -2,7 +2,8 @@
 
 **English summary**: A [west](https://docs.zephyrproject.org/latest/develop/west/index.html)
 module for ZMK that drives a Sharp LS011B7DH03 memory LCD (160x68) from the
-FFC port of a BMP Boost Extender Mini. It provides (a) `sharp,ls0xx-swvcom`, a
+extra IO port of a BMP Boost through the Sharp LCD BMP Boost Ext board. It
+provides (a) `sharp,ls0xx-swvcom`, a
 display driver derived from Zephyr's `ls0xx` with software VCOM toggling (for
 wirings without an `EXTCOMIN` line), 90/270 rotation, row-level dirty-diff SPI
 sending, a periodic self-healing resend and an optional black-fill init, and
@@ -16,7 +17,7 @@ BMP Boost (nRF52840) の ZMK キーボードに、Sharp のメモリ液晶 LS011
 
 - 横表示 (160x68) と縦表示 (68x160) に対応
 - `EXTCOMIN` 線が要らない (VCOM 反転をソフトウェアで行う)
-- 変化した行だけを送るので、静止表示中はほとんど電力を使わない
+- 変化した行だけを送るので、静止表示中はほとんど電力を使わない (縦表示のとき)
 - スリープ前に液晶の電源を落とす
 
 ## 必要なもの
@@ -24,26 +25,27 @@ BMP Boost (nRF52840) の ZMK キーボードに、Sharp のメモリ液晶 LS011
 | 種類 | 内容 |
 |---|---|
 | マイコン | BMP Boost (nRF52840) |
-| 拡張 | [BMP Boost Extender Mini](https://github.com/ngsyst/bmp_boost_extender_mini) (FFC ポートを使う) |
 | 液晶 | Sharp LS011B7DH03 (160x68、反射型 MIP) |
-| 接続 | ffc2mip アダプタ + beekeeb ブレイクアウト (5P) |
+| 液晶を載せる基板 | Sharp LCD BMP Boost Ext (`sharp_lcd_bmp_boost_ext`) |
 | ZMK | main 系 (Zephyr 4.1 / LVGL 9)。v0.3 系では試していない |
+| Python 3 と [Pillow](https://python-pillow.github.io/) | アニメーションの画像を変換するときだけ使う (`pip install pillow`) |
 
-実機で確認しているのは、この組み合わせを単 4 電池 (VDD 約 2.4V) で動かした
-場合だけです。
+Sharp LCD BMP Boost Ext は、BMP Boost の追加 IO ポートにコンスルーで載せる
+基板です。液晶の FPC を裏面のコネクタに挿すだけで繋がります。
+
+電源は単 4 電池 (VDD 約 2.4V) で動かした場合だけを実機で確認しています。
 
 ## 配線
 
-Extender Mini の FFC ポートに挿すだけで、次のピンに繋がります。ピンは
+基板を載せると、液晶は BMP Boost の次のピンに繋がります。ピンは
 スニペットの中で固定しています。
 
-| FFC ピン | 用途 | BMP Boost のピン | 備考 |
-|---|---|---|---|
-| 2 | SCLK | P0.17 | SPIM1 |
-| 3 | SDIO | P0.21 | 液晶へは書き込みのみ (MISO は使わない) |
-| 4 | MOTION | P0.29 | 使わない |
-| 5 | CS | P0.31 | アクティブ High |
-| 6 | VCC | P0.24 | GPIO から給電 (`EXT_POWER` ノード) |
+| 用途 | BMP Boost のピン | 備考 |
+|---|---|---|
+| SCLK | P0.17 | SPIM1 |
+| SDIO | P0.21 | 液晶へは書き込みのみ (MISO は使わない) |
+| CS | P0.31 | アクティブ High |
+| 電源 | P0.24 | GPIO から給電 (`EXT_POWER` ノード) |
 
 SPIM1 を液晶専用に使うので、基板直結のトラックボール (spi0) とは同時に
 使えます。
@@ -113,6 +115,10 @@ include:
 分割キーボードの場合は、液晶を付けた側のビルドにだけスニペットを足します。
 
 ## 画面をレイアウトする
+
+ZMK は画面の描画に [LVGL](https://lvgl.io/) という描画ライブラリを使って
+います。この README で `lv_` で始まる名前は、すべて LVGL のものです
+([LVGL 9.3 の資料](https://docs.lvgl.io/9.3/))。
 
 自分の画面は、LVGL の部品 (文字、画像など) を作って座標を指定するだけで
 組めます。下のコードは ZMK の標準的な書き方に沿っていますが、この例
@@ -217,14 +223,20 @@ lv_obj_t *zmk_display_status_screen() {
 
 ### 文字の大きさ
 
-| フォント | 設定 | 1 行に入る文字数 (幅 68) |
-|---|---|---|
-| `lv_font_unscii_8` | `CONFIG_LV_FONT_UNSCII_8=y` | 8 文字 |
-| `lv_font_montserrat_16` | `CONFIG_LV_FONT_MONTSERRAT_16=y` | 6 文字前後 (文字による) |
+文字には、LVGL に入っているドットフォント unscii を勧めます。白黒 1bit の
+画面でも、1 ドットずつそのまま出るのでくっきり見えます。
 
-白黒 1bit の画面では、ドットで作られたフォント (unscii) のほうがくっきり
-出ます。なめらかなフォント (Montserrat) は輪郭が削れて細く見えることがあり、
-その場合は「うまくいかないとき」の「文字が細い、薄い」を見てください。
+| フォント | 設定 | 1 文字の大きさ | 1 行に入る文字数 (幅 68) |
+|---|---|---|---|
+| `lv_font_unscii_8` | `CONFIG_LV_FONT_UNSCII_8=y` | 8x8 | 8 文字 |
+| `lv_font_unscii_16` | `CONFIG_LV_FONT_UNSCII_16=y` | 8x16 | 8 文字 |
+
+入っている文字は ASCII (英数字と記号) だけです。ライセンスはパブリック
+ドメインで、作者は Viznut 氏です。
+
+Montserrat のようななめらかなフォントも使えますが、輪郭が削れて細く見える
+ことがあります。その場合は「うまくいかないとき」の「文字が細い、薄い」を
+見てください。
 
 ### 値が変わったら書き換える
 
@@ -289,7 +301,12 @@ central 側だけです。peripheral 側の画面には、そのままでは出�
 
 ### 2. C の配列に変換する
 
-付属のスクリプトで、PNG を LVGL の 1bit 画像に変換します (Pillow が必要)。
+付属のスクリプトで、PNG を LVGL の 1bit 画像に変換します。Python 3 と
+Pillow が要るので、入っていなければ先に入れます。
+
+```sh
+pip install pillow
+```
 
 ```sh
 python3 tools/png_to_lvgl_i1.py anim frame0.png frame1.png frame2.png > anim_frames.c
@@ -404,7 +421,7 @@ static void anim_tick(lv_timer_t *timer) {
 | 症状 | 確認すること |
 |---|---|
 | ビルドエラー `CONFIG_LV_Z_FULL_REFRESH=y requires CONFIG_LV_Z_VDB_SIZE >= 100` | `build.yaml` のスニペットの順番。`bmp-extender-lcd` を先に書く |
-| 何も映らない | FFC の挿し込み。`&ext_power` で外部電源をオフにしていないか (液晶の電源は `EXT_POWER` で制御している) |
+| 何も映らない | 液晶の FPC の挿し込み。`&ext_power` で外部電源をオフにしていないか (液晶の電源は `EXT_POWER` で制御している) |
 | 縦表示で天地が逆 | `rotation` を 90 から 270 に変える (上の例) |
 | 縦表示で右端が欠ける | x = 68〜71 は見えない。68 列の中に収める |
 | 文字が細い、薄い | `CONFIG_LV_DRAW_SW_I1_LUM_THRESHOLD` を 100 より小さくする (太くなる)。太すぎたら大きくする |
@@ -412,7 +429,7 @@ static void anim_tick(lv_timer_t *timer) {
 | 起動時に一瞬白くなる | 最初のコマが黒い画面なら `CONFIG_LS0XX_SWVCOM_INIT_FILL_BLACK=y` |
 | 画像の関数でビルドエラー | `CONFIG_LV_USE_IMAGE=y` を足す |
 
-## BMP Boost Extender Mini 以外で使う
+## 別の配線で使う
 
 スニペットはピンを固定しているので、別の配線ではドライバだけを使い、
 自分の overlay にノードを書きます。この使い方は実機で確認していません。
@@ -481,8 +498,8 @@ devicetree では `spi1` と `ls0xx` ノード、`EXT_POWER` ノード
 ドライバ (`drivers/display/ls0xx_swvcom.c`) は Zephyr 標準の `ls0xx.c` を
 元に、次の 5 つを足しています。
 
-- **ソフトウェア VCOM 反転**: beekeeb の 5P ブレイクアウトには `EXTCOMIN`
-  が出ていません。代わりに、シリアルコマンドの V ビットを半周期 (17ms)
+- **ソフトウェア VCOM 反転**: Sharp LCD BMP Boost Ext は `EXTCOMIN` を GND に落として
+  います。代わりに、シリアルコマンドの V ビットを半周期 (17ms)
   ごとに反転して送ります。
 - **回転**: Zephyr の LVGL 連携は回転に対応していないので、ドライバの中で
   行います。LVGL には 72x160 の画面として見せ、受け取った内容をパネルの
@@ -497,7 +514,10 @@ devicetree では `spi1` と `ls0xx` ノード、`EXT_POWER` ノード
   コマが黒いときに、残った画像から白を挟まずに黒へ繋げられます。y にしても
   表示内容は壊れません。違いは起動時に一瞬見える色だけです。
 
-自己修復と黒での初期化は、縦表示 (回転あり) のときだけ働きます。
+変化した行だけ送る、自己修復、黒で初期化の 3 つは、今のところ縦表示にだけ
+入れています。どれもドライバが持つ「画面の写し」を使っていて、その写しを
+回転のために縦表示でしか作っていないためです。横表示では、LVGL から来た
+内容をそのまま送るだけになります。
 
 **電源**: 液晶の電源は P0.24 の GPIO から取り、`zmk,ext-power-generic` で
 制御します。スリープ (System OFF) に入ると VCOM 反転が止まるので、通電した
@@ -510,6 +530,9 @@ devicetree では `spi1` と `ls0xx` ノード、`EXT_POWER` ノード
 - **液晶は 1 枚だけ**: ドライバは 1 つのノードだけを前提にしています。同じ
   マイコンで 2 枚は動かせません (分割キーボードの左右に 1 枚ずつは可能)。
 - **180 度回転は未実装**です。
+- **横表示には、変化した行だけ送る・自己修復・黒で初期化が入っていません**
+  (「仕組み」を参照)。横表示で画像が化けると、その部分が書き換わるまで
+  残ります。
 - **実機で確認した構成は 1 つだけ**です (「必要なもの」を参照)。ほかの
   電圧やパネルでは試していません。
 - **画像が化ける原因はファームでは消せません**。自己修復で直るまでの時間を
